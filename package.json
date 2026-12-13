@@ -1,0 +1,10 @@
+{
+  "name": "anilyfe-master-build",
+  "private": true,
+  "scripts": {
+    "dev": "node tools/dev.js",
+    "dev:backend": "npm --prefix backend/anilyfe_backend_build run dev:watch",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test": "npm --prefix backend/anilyfe_backend_build test && npm --prefix frontend test"
+  }
+}
