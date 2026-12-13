@@ -1,4 +1,0 @@
-ALTER TABLE "Announcement"
-  ADD COLUMN "customIntervalSeconds" INTEGER,
-  ADD COLUMN "imageAspectRatio" DOUBLE PRECISION NOT NULL DEFAULT 1,
-  ADD COLUMN "frameHeight" INTEGER NOT NULL DEFAULT 400;
