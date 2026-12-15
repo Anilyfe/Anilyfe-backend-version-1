@@ -1,0 +1,67 @@
+require('dotenv').config();
+const readline=require('readline');
+const bcrypt=require('bcryptjs');
+const prisma=require('../src/lib/prisma');
+
+function visibleQuestion(prompt){
+  const rl=readline.createInterface({input:process.stdin,output:process.stdout});
+  return new Promise(resolve=>rl.question(prompt,answer=>{rl.close();resolve(answer.trim());}));
+}
+
+function hiddenQuestion(prompt){
+  return new Promise(resolve=>{
+    process.stdout.write(prompt);
+    if(!process.stdin.isTTY){resolve('');return;}
+    let value='';
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.setEncoding('utf8');
+    const onData=chunk=>{
+      for(const char of chunk){
+        if(char.charCodeAt(0)===13||char.charCodeAt(0)===10){
+          process.stdin.setRawMode(false);
+          process.stdin.pause();
+          process.stdin.removeListener('data',onData);
+          process.stdout.write('\n');
+          resolve(value);
+          return;
+        }
+        if(char.charCodeAt(0)===3){
+          process.stdout.write('\n');
+          process.exit(130);
+        }
+        if(char.charCodeAt(0)===127||char.charCodeAt(0)===8){
+          value=value.slice(0,-1);
+        }else if(char.charCodeAt(0)>=32){
+          value+=char;
+        }
+      }
+    };
+    process.stdin.on('data',onData);
+  });
+}
+
+(async()=>{
+  const email=(await visibleQuestion('Super Admin email: ')).toLowerCase();
+  if(!email||!email.includes('@'))throw new Error('A valid email address is required.');
+  const firstName=(await visibleQuestion('First name (default ANILyfe): '))||'ANILyfe';
+  const lastName=(await visibleQuestion('Last name (default SuperAdmin): '))||'SuperAdmin';
+  const password=await hiddenQuestion('Password (min 12 characters, hidden): ');
+  if(!password||password.length<12)throw new Error('Password must be at least 12 characters.');
+  const confirm=await hiddenQuestion('Confirm password (hidden): ');
+  if(password!==confirm)throw new Error('Passwords do not match.');
+  const passwordHash=await bcrypt.hash(password,12);
+  const existing=await prisma.user.findUnique({where:{email}});
+  if(existing){
+    await prisma.user.update({
+      where:{id:existing.id},
+      data:{passwordHash,firstName,lastName,role:'SUPER_ADMIN',status:'ACTIVE',emailVerifiedAt:existing.emailVerifiedAt||new Date(),mustChangePassword:false,authVersion:{increment:1}}
+    });
+    console.log(`Super Admin account updated: ${email}`);
+  }else{
+    await prisma.user.create({
+      data:{email,passwordHash,firstName,lastName,role:'SUPER_ADMIN',status:'ACTIVE',emailVerifiedAt:new Date(),mustChangePassword:false}
+    });
+    console.log(`Super Admin account created: ${email}`);
+  }
+})().catch(error=>{console.error(error?.message||error);process.exitCode=1;}).finally(()=>prisma.$disconnect());
